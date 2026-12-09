@@ -1,0 +1,12 @@
+﻿.venv/
+venv/
+data/raw/
+data/processed/
+.env
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+mlruns/
+*.pkl
+*.joblib
