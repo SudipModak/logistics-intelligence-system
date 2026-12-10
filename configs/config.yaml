@@ -44,3 +44,9 @@ costs_inr:
   sla_breach_incremental_loss: 42.06
   rto_incremental_loss: 226.29
   rto_total_burn: 436.93
+
+logging:
+  dir: logs
+  log_file: app.log
+  level: INFO
+  
