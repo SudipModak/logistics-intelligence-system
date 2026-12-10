@@ -1,6 +1,6 @@
-# Phase 5 — Exploratory Data Analysis (EDA) Insights
+# Phase 3 — Exploratory Data Analysis (EDA) Insights
 
-**Source Notebook:** `notebooks/01_eda_foundation.ipynb` (Cells 1–16)  
+**Source Notebook:** `notebooks/01_eda_foundation.ipynb`  
 **Scope:** 7 relational CSV tables in `data/raw/` (`100,000` orders/shipments, `35,000` customers, `15` hubs, `123,327` delivery attempts)
 
 ---
@@ -47,20 +47,34 @@
    - Tight SLA `(24–48 hrs)` breaches **`41.76%`** vs relaxed `(120–156 hrs)` **`23.30%`**.
    - Short distance `(12–28.9 km)` breaches **`41.56%`** vs long distance `(1,465.8–2,795.4 km)` **`24.49%`**.
    - **Root Cause:** Short/Express shipments have tight SLAs (`24–48h`), while warehouse dispatch (`order_to_ship_hrs`, mean `23.85h`) consumes most of the promised window before transit even starts.
-   - **Feature Idea (Phase 6):** `remaining_sla_hrs = promised_sla_hours - order_to_ship_hrs` and `sla_consumed_ratio = order_to_ship_hrs / promised_sla_hours`.
-3. **Moderate Signals:**
+   - **Feature Idea (Phase 4):** `remaining_sla_hrs = promised_sla_hours - order_to_ship_hrs` and `sla_consumed_ratio = order_to_ship_hrs / promised_sla_hours`.
+3. **Hub & Package Signals:**
    - `hubtype`: `Regional` (`36.02%`) vs `Zonal` (`33.33%`) / `Sub-Regional` (`33.29%`).
+   - Individual `origin_hub_id`: Top 4 breachers are all **Regional** (`HUB00011` Chennai `36.96%`, `HUB00006` Gurugram `36.89%`, `HUB00003` Ahmedabad `36.03%`, `HUB00002` Pune `35.77%`) vs **Zonal** (`HUB00010` Bengaluru `32.57%`, `HUB00001` Mumbai `32.79%`).
    - `package_weight_kg`: Lightest quartile (`32.66%`) -> heaviest quartile (`35.06%`).
 
 ### B. What Drives RTO (`is_rto`, Base = `3.61%`)
 1. **`payment_mode` (Dominant Signal — ~4x Risk Jump):**
    - `COD`: **`6.55%`** (`37,887` orders)
    - `Prepaid`: `1.79%`, `Card`: `1.72%`, `UPI`: `1.68%`
-   - **Feature Idea (Phase 6):** Binary `is_cod` flag.
-2. **Weak / Flat Static Signals:**
+   - **Feature Idea (Phase 4):** Binary `is_cod` flag.
+2. **Customer History Signal:**
+   - Customers with prior RTO show `4.08%` RTO vs `3.59%` without (`has_prior_rto`).
+   - **Leakage Guardrail (Phase 4):** Must enforce `prior_rto_datetime < current_shipment_datetime` when computing historical RTO counts in `src/features/` (not simple row-order `cumsum()`).
+3. **Weak / Flat / Confounded Static Signals:**
    - `city_tier`, `product_category`, `order_priority`, `customer_type`, `customer_status`, `order_channel`, `order_value`, `distance_km`, `package_weight_kg`, `order_to_ship_hrs` all sit narrowly around `3.37%–3.90%`.
    - `is_diff_city` (`customer_city != destination_city`) is **`0` for 100% of rows (`97,653`)** — drop (zero variance).
-   - `pay_mismatch` (`payment_mode != preferred_payment_mode`) shows `4.24%` (`0`) vs `2.56%` (`1`), likely confounded by `COD` share; verify inside `COD`-only slice.
+   - `pay_mismatch` (`payment_mode != preferred_payment_mode`) looked like `4.24%` (`0`) vs `2.56%` (`1`) overall, **but inside `COD`-only it is `6.52%` vs `6.69%`** — confirmed **Simpson's Paradox** driven by `COD` mix; drop or deprioritise.
+
+### C. Financial Cost Matrix (`shipment_financials.csv`)
+| Outcome Group | Total Cost (₹) | Shipping Revenue (₹) | Net Margin (₹) | Incremental Loss vs On-Time |
+| :--- | :---: | :---: | :---: | :---: |
+| **Delivered (On-Time)** | ₹251.94 | ₹41.30 | -₹210.64 | — |
+| **Delivered (SLA Breach)** | ₹300.49 | ₹47.79 | -₹252.70 | **+₹42.06** *(₹44.66 SLA penalty + extra ops)* |
+| **Returned (RTO)** | ₹436.93 | ₹0.00 | -₹436.93 | **+₹226.29** *(₹162.29 reverse shipping + ₹59.40 ops + lost rev)* |
+| **Cancelled** | ₹268.19 | ₹0.00 | -₹268.19 | +₹57.55 |
+
+- **Decision Engine Takeaway:** An RTO causes **~5.4x** more incremental net loss than an SLA breach (`₹226.29` vs `₹42.06`), directly guiding cost-sensitive threshold tuning in Phase 6.
 
 ---
 
@@ -74,8 +88,7 @@ Never include these post-dispatch / post-outcome columns in $T_0$ training featu
 
 ---
 
-## 5. Remaining EDA Checks (Next Steps)
+## 5. Phase 3 Exit & Next Milestones (Notion Section 13)
 
-1. **Cell 17 — Customer History & Hub Load Check:** Check whether repeat customers with prior RTOs / high order frequency or specific `origin_hub_id`s carry strong RTO/SLA signal (using past-only point-in-time logic).
-2. **Cell 18 — Financial Cost Matrix (`shipment_financials.csv`):** Compute exact average ₹ loss per RTO and per SLA Breach for threshold tuning and ROI estimation.
-3. **Dataset Contract Gate (Notion Section 13):** Lock `docs/data_dictionary.md` and `docs/label_policy.md` before moving to Phase 6 Feature Engineering.
+- [x] **EDA Completed:** Integrity gates, label policy, chronological cutoff (`<= 2026-11`), signal hunt, and financial cost matrix documented in `notebooks/01_eda_foundation.ipynb`.
+- [ ] **Phase 1–2 Exit Gate (Next):** Create `docs/data_dictionary.md` & `docs/label_policy.md`, then implement modular ingestion/validation in `src/data/` with automated `pytest` quality gates before starting **Phase 4 (Feature Engineering)**.
