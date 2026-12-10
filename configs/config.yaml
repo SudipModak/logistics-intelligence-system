@@ -1,0 +1,46 @@
+project:
+  name: logistics-intelligence-system
+  random_state: 42
+
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  files:
+    customer: customer.csv
+    orders: orders.csv
+    hubs: hubs.csv
+    shipment: shipment.csv
+    attempts: delivery_attempts.csv
+    financials: shipment_financials.csv
+    outcomes: shipment_outcomes.csv
+
+dates:
+  datetime_format: "%d-%m-%Y %H:%M"
+
+cohort:
+  mature_cutoff_month: "2026-11"
+  sla_valid_statuses:
+    - Delivered
+  rto_valid_statuses:
+    - Delivered
+    - Returned
+  excluded_statuses:
+    - Cancelled
+    - In_Transit
+    - Pending Dispatch
+    - Out for Delivery
+
+leakage:
+  forbidden_t0_columns:
+    - shipment_status
+    - final_status
+    - delivery_datetime
+    - rto_datetime
+    - actual_delivery_hours
+    - sla_breach_hours
+    - outcomes_recorded_at
+  
+costs_inr:
+  sla_breach_incremental_loss: 42.06
+  rto_incremental_loss: 226.29
+  rto_total_burn: 436.93
