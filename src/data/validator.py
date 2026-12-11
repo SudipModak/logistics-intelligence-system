@@ -1,3 +1,7 @@
+from src.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
 PK_MAP = {
     "customer": "customer_id",
     "orders": "order_id",
@@ -43,43 +47,52 @@ def check_foreign_keys(tables):
 
 
 def check_chronology(tables):
-    """Check that order <= shipment <= delivery timestamps have no negative gaps."""
+    """Check timestamp parsing and order <= shipment <= delivery/rto chronology."""
     errors = []
     df = (
         tables["shipment"][["shipment_id", "order_id", "shipment_datetime"]]
+        .merge(tables["orders"][["order_id", "order_datetime"]], on="order_id", how="left")
         .merge(
-            tables["orders"][["order_id", "order_datetime"]], on="order_id", how="left"
-        )
-        .merge(
-            tables["outcomes"][["shipment_id", "delivery_datetime"]],
+            tables["outcomes"][["shipment_id", "delivery_datetime", "rto_datetime"]],
             on="shipment_id",
             how="left",
         )
     )
+
+    
+    if df["order_datetime"].isna().any() or df["shipment_datetime"].isna().any():
+        errors.append(
+            f"Unparsed timestamps: order_na={int(df['order_datetime'].isna().sum())}, "
+            f"ship_na={int(df['shipment_datetime'].isna().sum())}"
+        )
 
     bad_ship = int((df["shipment_datetime"] < df["order_datetime"]).sum())
     if bad_ship > 0:
         errors.append(f"Chronology failed: {bad_ship} rows have shipment < order time")
 
     delivered = df.dropna(subset=["delivery_datetime"])
-    bad_deliv = int(
-        (delivered["delivery_datetime"] < delivered["shipment_datetime"]).sum()
-    )
+    bad_deliv = int((delivered["delivery_datetime"] < delivered["shipment_datetime"]).sum())
     if bad_deliv > 0:
-        errors.append(
-            f"Chronology failed: {bad_deliv} rows have delivery < shipment time"
-        )
+        errors.append(f"Chronology failed: {bad_deliv} rows have delivery < shipment time")
+
+    returned = df.dropna(subset=["rto_datetime"])
+    bad_rto = int((returned["rto_datetime"] < returned["shipment_datetime"]).sum())
+    if bad_rto > 0:
+        errors.append(f"Chronology failed: {bad_rto} rows have rto < shipment time")
 
     return errors
 
-
 def validate_all(tables):
     """Run all quality gates; raise ValueError if any check fails."""
+    logger.info("Running Data Validation gates (PK,FK,Chronology)....")
     errors = (
         check_primary_keys(tables)
         + check_foreign_keys(tables)
         + check_chronology(tables)
     )
     if errors:
+        for err in errors:
+            logger.error(err)
         raise ValueError("Data validation failed:\n" + "\n".join(errors))
+    logger.info("All data validation gates passed")
     return True
