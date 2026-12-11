@@ -11,3 +11,4 @@ mlruns/
 *.pkl
 *.joblib
 *.log
+logs/
