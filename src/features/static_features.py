@@ -29,8 +29,8 @@ def add_static_features(df):
 
     # 3. Dispatch calendar features
     out["dispatch_hour"] = out["shipment_datetime"].dt.hour
-    out["dispatch_dayofweek"] = out["shipment_datetime"].dt.dayofweek
-    out["is_weekend_dispatch"] = (out["dispatch_dayofweek"] >= 5).astype(int)
+    out["dispatch_day_of_week"] = out["shipment_datetime"].dt.day_of_week
+    out["is_weekend_dispatch"] = (out["dispatch_day_of_week"] >= 5).astype(int)
 
     logger.info(f"Added 8 static T0 features -> shape={out.shape}")
     return out
