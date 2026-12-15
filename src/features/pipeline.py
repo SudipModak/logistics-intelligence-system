@@ -21,7 +21,7 @@ NUMERIC_FEATURES = [
     "required_speed_kmph",
     "is_cod",
     "dispatch_hour",
-    "dispatch_dayofweek",
+    "dispatch_day_of_week",
     "is_weekend_dispatch",
     "carrier_past_deliv_count",
     "carrier_past_sla_rate",
