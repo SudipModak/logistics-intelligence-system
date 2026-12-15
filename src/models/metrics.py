@@ -23,7 +23,7 @@ def evaluate_predictions(y_true, y_prob, top_k_pct=0.10):
         "positive_rate": round(float(y_true_arr.mean()), 4),
         "roc_auc": round(float(roc_auc_score(y_true_arr, y_prob_arr)), 4),
         "pr_auc": round(float(average_precision_score(y_true_arr, y_prob_arr)), 4),
-        f"precision_at{int(top_k_pct * 100)} pct": round(precision_at_k, 4),
-        f"recall_at_{int(top_k_pct * 100)}": round(recall_at_k, 4),
+        f"precision_at{int(top_k_pct * 100)}pct": round(precision_at_k, 4),
+        f"recall_at_{int(top_k_pct * 100)}pct": round(recall_at_k, 4),
         "brier_score": round(float(brier_score_loss(y_true_arr, y_prob_arr)), 4),
     }
