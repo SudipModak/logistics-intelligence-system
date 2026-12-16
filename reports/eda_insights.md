@@ -92,7 +92,9 @@ Never include these post-dispatch / post-outcome columns in $T_0$ training featu
 
 - [x] **Phase 1–2 Exit Gate:** `docs/data_dictionary.md`, `configs/config.yaml`, `src/data/` (`loader`, `validator`, `cohort`), and `7/7` `pytest` quality gates passed.
 - [x] **Phase 3 (EDA):** Integrity gates, label policy, chronological cutoff (`<= 2026-11`), signal hunt, and financial cost matrix documented in `notebooks/01_eda_foundation.ipynb`.
-- [x] **Phase 4 (Feature Engineering):** 32 leakage-safe $T_0$ features (`src/features/`), chronological split (`<= 2026-06` / `2026-07..09` / `2026-10..11`), and `3/3` leakage proof tests (`10/10` total `pytest` passing).
+- [x] **Phase 4 (Feature Engineering):** 32 leakage-safe $T_0$ features (`src/features/`), chronological split (`<= 2026-06` / `2026-07..09` / `2026-10..11`), and `3/3` leakage proof tests.
+- [x] **Phase 5 (Modelling & Calibration):** 4-model MLflow benchmark, sigmoid probability calibration (`FrozenEstimator` + `CalibratedClassifierCV`), 1-time Holdout Test (`2026-10..11`) evaluation, saved `.joblib` artifacts, and `12/12` `pytest` passing.
+- [ ] **Phase 6 (Next):** Reason codes (`src/explainability/`) & Expected Avoidable Loss Action Queue.
 
 ---
 
@@ -122,4 +124,19 @@ Evaluated strictly on the chronological **Validation split** and logged in **MLf
 - **SLA Breach:** Non-linear feature interactions (`Carrier × Express × SLA buffer × Hub load`) give **`HistGB`** a clear lead (`61.61%` Precision@10% vs `43.81%` rule baseline; `LightGBM` close second at `60.21%`).
 - **RTO Risk:** Signals are largely linear/additive (`is_cod` + customer history), so **`Logistic Regression`** outperforms all 3 tree ensembles (`20.78%` Recall@10%, `~2.1x` lift over random), while deeper `LightGBM` (`300` trees) slightly overfits the `3.45%` rare target.
 - **MLflow Tracking:** All candidate runs, hyperparameters, metrics, and serialized `cloudpickle` pipelines are tracked in `mlruns/mlflow.db`.
-- **Next in Phase 5:** Apply **Probability Calibration** check, evaluate final winners once on **Holdout Test (`2026-10..11`)**, save `.joblib` artifacts, and add model smoke tests.
+
+---
+
+## 7. Phase 5 Final Holdout Test Results (`2026-10..11`)
+
+Evaluated **once** on the untouched chronological Holdout Test split (`src/models/finalize.py`), comparing raw models vs validation-calibrated (`CalibratedClassifierCV` + `FrozenEstimator`) probabilities.
+
+| Target | Winner Model | Split Rows | Base Rate | ROC-AUC ↑ | PR-AUC ↑ | Precision@10% ↑ | Recall@10% ↑ | Brier ↓ | Artifact |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **SLA Breach** | `HistGB` *(calibrated)* | `14,989` | `34.13%` | **`0.6552`** | **`0.5153`** | **`61.88%`** | `18.12%` | **`0.2077`** | `artifacts/sla_model.joblib` |
+| **RTO Risk** | `LogisticRegression` *(calibrated)* | `15,549` | `3.60%` | **`0.6428`** | **`0.0576`** | **`6.05%`** | `16.79%` | **`0.0343`** | `artifacts/rto_model.joblib` |
+
+### Key Takeaways
+- **SLA Generalization:** `HistGB` held steady from Validation (`0.6544` ROC-AUC) to Holdout Test (`0.6552` ROC-AUC, `61.88%` Precision@10%) with zero overfitting.
+- **RTO Seasonal Drift:** RTO dipped modestly from Validation (`0.6807`) to Oct–Nov Holdout Test (`0.6428`) during doubled festive order volume (`7k–8.5k/mo`), demonstrating why drift monitoring (Evidently in Phase 8) is essential.
+- **Honest $T_0$ Ceiling:** Predicting before dispatch excludes post-dispatch delivery attempt events, making these models strong **human-in-the-loop triage scores** rather than autonomous blockers.
