@@ -88,7 +88,38 @@ Never include these post-dispatch / post-outcome columns in $T_0$ training featu
 
 ---
 
-## 5. Phase 3 Exit & Next Milestones (Notion Section 13)
+## 5. Phase Progress & Milestones (Notion Section 13)
 
-- [x] **EDA Completed:** Integrity gates, label policy, chronological cutoff (`<= 2026-11`), signal hunt, and financial cost matrix documented in `notebooks/01_eda_foundation.ipynb`.
-- [ ] **Phase 1–2 Exit Gate (Next):** Create `docs/data_dictionary.md` & `docs/label_policy.md`, then implement modular ingestion/validation in `src/data/` with automated `pytest` quality gates before starting **Phase 4 (Feature Engineering)**.
+- [x] **Phase 1–2 Exit Gate:** `docs/data_dictionary.md`, `configs/config.yaml`, `src/data/` (`loader`, `validator`, `cohort`), and `7/7` `pytest` quality gates passed.
+- [x] **Phase 3 (EDA):** Integrity gates, label policy, chronological cutoff (`<= 2026-11`), signal hunt, and financial cost matrix documented in `notebooks/01_eda_foundation.ipynb`.
+- [x] **Phase 4 (Feature Engineering):** 32 leakage-safe $T_0$ features (`src/features/`), chronological split (`<= 2026-06` / `2026-07..09` / `2026-10..11`), and `3/3` leakage proof tests (`10/10` total `pytest` passing).
+
+---
+
+## 6. Phase 5 Validation Benchmark Results (`2026-07..09`)
+
+Evaluated strictly on the chronological **Validation split** and logged in **MLflow** (`sqlite:///mlruns/mlflow.db`). Test split (`2026-10..11`) remains untouched until final selection.
+
+### A. SLA Breach Prediction (`16,417` val rows, Base Rate = `33.49%`)
+| Model | ROC-AUC ↑ | PR-AUC ↑ | Precision@10% ↑ | Recall@10% ↑ | Brier ↓ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Rule Baseline (`sla_consumed_ratio`) | `0.5741` | `0.3969` | `43.81%` | `13.08%` | `0.2558` |
+| Logistic Regression (`32` features) | `0.6203` | `0.4435` | `52.59%` | `15.70%` | `0.2138` |
+| Random Forest (`200` trees) | `0.6458` | `0.4892` | `58.32%` | `17.41%` | `0.2083` |
+| `LightGBM` (`300` trees, `lr=0.05`) | `0.6452` | `0.4998` | `60.21%` | `17.97%` | `0.2077` |
+| **`HistGB` (Current Leader)** | **`0.6544`** | **`0.5085`** | **`61.61%`** | **`18.39%`** | **`0.2058`** |
+
+### B. RTO Risk Prediction (`17,004` val rows, Base Rate = `3.45%`)
+| Model | ROC-AUC ↑ | PR-AUC ↑ | Precision@10% ↑ | Recall@10% ↑ | Brier ↓ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Rule Baseline (`is_cod`) | `0.6763` | `0.0566` | `5.71%` | `16.52%` | `0.0328` |
+| **Logistic Regression (Current Leader)** | **`0.6807`** | **`0.0628`** | **`7.18%`** | **`20.78%`** | **`0.0328`** |
+| Random Forest (`200` trees) | `0.6794` | `0.0603` | `6.47%` | `18.74%` | `0.0329` |
+| `HistGB` | `0.6767` | `0.0611` | `6.24%` | `18.06%` | `0.0328` |
+| `LightGBM` (`300` trees, `lr=0.05`) | `0.6669` | `0.0576` | `6.47%` | `18.74%` | `0.0332` |
+
+### Key Takeaways Before Final Selection
+- **SLA Breach:** Non-linear feature interactions (`Carrier × Express × SLA buffer × Hub load`) give **`HistGB`** a clear lead (`61.61%` Precision@10% vs `43.81%` rule baseline; `LightGBM` close second at `60.21%`).
+- **RTO Risk:** Signals are largely linear/additive (`is_cod` + customer history), so **`Logistic Regression`** outperforms all 3 tree ensembles (`20.78%` Recall@10%, `~2.1x` lift over random), while deeper `LightGBM` (`300` trees) slightly overfits the `3.45%` rare target.
+- **MLflow Tracking:** All candidate runs, hyperparameters, metrics, and serialized `cloudpickle` pipelines are tracked in `mlruns/mlflow.db`.
+- **Next in Phase 5:** Apply **Probability Calibration** check, evaluate final winners once on **Holdout Test (`2026-10..11`)**, save `.joblib` artifacts, and add model smoke tests.
