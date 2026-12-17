@@ -10,16 +10,28 @@ logger = get_logger(__name__)
 REASON_TEMPLATES = {
     "sla_consumed_ratio": lambda r: f"SLA buffer used ({r['sla_consumed_ratio']:.0%})",
     "remaining_sla_hrs": lambda r: f"Tight remaining SLA ({r['remaining_sla_hrs']:.1f}h left)",
-    "order_to_ship_hrs": lambda r: f"Slow dispatch ({r['order_to_ship_hrs']:.1f}h)",
-    "required_speed_kmph": lambda r: f"High speed needed ({r['required_speed_kmph']:.1f} km/h)",
+    "promised_sla_hours": lambda r: f"Tight promised window ({int(r['promised_sla_hours'])}h SLA)",
+    "order_to_ship_hrs": lambda r: f"Slow warehouse dispatch ({r['order_to_ship_hrs']:.1f}h)",
+    "required_speed_kmph": lambda r: f"High transit speed needed ({r['required_speed_kmph']:.1f} km/h)",
+    "distance_km": lambda r: f"Route distance ({r['distance_km']:.0f} km)",
+    "package_weight_kg": lambda r: f"Package weight ({r['package_weight_kg']:.1f} kg)",
+    "order_value": lambda r: f"Order value (₹{r['order_value']:,.0f})",
+    "item_count": lambda r: f"Multi-item order ({int(r['item_count'])} items)",
+    "daily_processecing_capacity": lambda r: f"Hub capacity ({int(r['daily_processecing_capacity'])}/day)",
     "carrier_past_sla_rate": lambda r: f"Carrier {r['carrier_id']} breach history ({r['carrier_past_sla_rate']:.0%})",
+    "carrier_past_deliv_count": lambda r: f"Carrier delivery volume ({int(r['carrier_past_deliv_count']):,} past)",
     "is_cod": lambda r: "Cash-on-Delivery order",
     "payment_mode_COD": lambda r: "Cash-on-Delivery order",
+    "cust_prior_orders": lambda r: f"Customer order history ({int(r['cust_prior_orders'])} prior)",
     "cust_prior_rto_count": lambda r: f"Customer prior RTOs ({int(r['cust_prior_rto_count'])})",
     "cust_has_prior_rto": lambda r: "Customer has prior RTO history",
     "hub_load_ratio": lambda r: f"High hub load ({r['hub_load_ratio']:.0%} capacity)",
-    "hub_activity": lambda r: f"Hub busy today ({int(r['hub_prior_shipments_today'])} prior)",
+    "hub_prior_shipments_today": lambda r: f"Hub busy today ({int(r['hub_prior_shipments_today'])} prior)",
+    "dispatch_hour": lambda r: f"Dispatch timing ({int(r['dispatch_hour']):02d}:00)",
+    "dispatch_day_of_week": lambda r: "Dispatch weekday schedule",
+    "is_weekend_dispatch": lambda r: "Weekend dispatch",
     "shipping_service_Express": lambda r: "Express tight SLA service",
+    "shipping_service_Standard": lambda r: "Standard delivery service",
 }
 
 
@@ -56,7 +68,23 @@ def _format_reason(raw_name, row):
         return f"Carrier {row['carrier_id']} risk"
     if clean.startswith("origin_hub_id_"):
         return f"Origin hub {row['origin_hub_id']} risk"
-    return clean.replace("_", " ")
+    if clean.startswith("city_tier_"):
+        return f"City {clean.replace('city_tier_', '')}"
+    if clean.startswith("customer_type_"):
+        return f"Customer Type: {clean.replace('customer_type_', '')}"
+    if clean.startswith("payment_mode_"):
+        return f"Payment Mode: {clean.replace('payment_mode_', '')}"
+    if clean.startswith("hubtype_"):
+        return f"Hub Type: {clean.replace('hubtype_', '')}"
+    if clean.startswith("region_hub_"):
+        return f"Hub Region: {clean.replace('region_hub_', '')}"
+    if clean.startswith("order_channel_"):
+        return f"Channel: {clean.replace('order_channel_', '')}"
+    if clean.startswith("order_priority_"):
+        return f"Priority: {clean.replace('order_priority_', '')}"
+    if clean.startswith("product_category_"):
+        return f"Category: {clean.replace('product_category_', '')}"
+    return clean.replace("_", " ").title()
 
 
 def get_top_reasons(model, df, top_n=3):

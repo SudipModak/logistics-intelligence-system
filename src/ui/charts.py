@@ -1,3 +1,5 @@
+import re
+
 import plotly.express as px
 import plotly.graph_objects as go
 
@@ -14,26 +16,43 @@ PALETTE = {
 
 def _clean_feature_name(raw_name):
     """Turn model/pipeline column names into clean human-readable labels."""
-    text = (
-        str(raw_name)
-        .replace("num__", "")
-        .replace("cat__", "")
-        .replace("_", " ")
-        .strip()
-        .title()
-    )
-    replacements = {
-        "Processecing": "Processing",
-        "Sla": "SLA",
-        "Rto": "RTO",
-        "Cod": "COD",
-        "Hrs": "Hours",
-        "Deliv": "Deliveries",
-        "Cust": "Customer",
-        "Hubtype": "Hub Type",
+    text = str(raw_name).replace("num__", "").replace("cat__", "").strip()
+
+    prefix_map = [
+        ("city_tier_", "City Tier"),
+        ("customer_type_", "Customer Type"),
+        ("payment_mode_", "Payment Mode"),
+        ("shipping_service_", "Service"),
+        ("carrier_id_", "Carrier"),
+        ("origin_hub_id_", "Origin Hub"),
+        ("hubtype_", "Hub Type"),
+        ("region_hub_", "Hub Region"),
+        ("order_channel_", "Channel"),
+        ("order_priority_", "Priority"),
+        ("product_category_", "Category"),
+    ]
+    for prefix, label in prefix_map:
+        if text.startswith(prefix):
+            val = text[len(prefix) :].strip()
+            if prefix == "city_tier_" and val.lower().startswith("tier "):
+                return f"City Tier {val[5:].strip()}"
+            return f"{label}: {val}"
+
+    text = text.replace("_", " ").title()
+    word_replacements = {
+        r"\bProcessecing\b": "Processing",
+        r"\bSla\b": "SLA",
+        r"\bRto\b": "RTO",
+        r"\bCod\b": "COD",
+        r"\bUpi\b": "UPI",
+        r"\bId\b": "ID",
+        r"\bHrs\b": "Hours",
+        r"\bDeliv\b": "Deliveries",
+        r"\bCust\b": "Customer",
+        r"\bHubtype\b": "Hub Type",
     }
-    for old, new in replacements.items():
-        text = text.replace(old, new)
+    for pattern, repl in word_replacements.items():
+        text = re.sub(pattern, repl, text)
     return text
 
 
@@ -152,6 +171,15 @@ def chart_hub_service(hub_matrix):
 
 def chart_cost_per_order(fin_df):
     """Stacked cost breakdown showing why RTO costs ~5.4x more than a late delivery."""
+    short_labels = {
+        "Delivered (On-Time)": "On-Time",
+        "Delivered (SLA Breach)": "Late (SLA)",
+        "Returned (RTO)": "Returned (RTO)",
+        "Cancelled": "Cancelled",
+    }
+    plot_df = fin_df.copy()
+    plot_df.index = [short_labels.get(idx, idx) for idx in plot_df.index]
+
     fig = go.Figure()
     cols = {
         "forward_shipping_cost": ("Forward Shipping", "#6366F1"),
@@ -162,15 +190,16 @@ def chart_cost_per_order(fin_df):
         "other_operational_cost": ("Other Ops", "#64748B"),
     }
     for col, (label, color) in cols.items():
-        if col in fin_df.columns:
-            fig.add_trace(go.Bar(name=label, x=fin_df.index, y=fin_df[col], marker_color=color))
+        if col in plot_df.columns:
+            fig.add_trace(go.Bar(name=label, x=plot_df.index, y=plot_df[col], marker_color=color))
     fig.update_layout(
         barmode="stack",
         yaxis_title="Avg Cost (INR)",
+        xaxis=dict(tickangle=0),
         legend=dict(
             orientation="h",
             yanchor="top",
-            y=-0.28,
+            y=-0.22,
             xanchor="center",
             x=0.5,
             font=dict(color="#E2E8F0", size=11),
@@ -182,7 +211,7 @@ def chart_cost_per_order(fin_df):
         height=380,
         left_margin=64,
         right_margin=24,
-        bottom_margin=105,
+        bottom_margin=92,
     )
 
 
@@ -198,6 +227,7 @@ def chart_top_drivers(series, title, color):
 def chart_simple_gauge(prob, title, high_th, max_scale=100):
     """Dark indicator gauge for simulated shipment risk."""
     val = round(prob * 100, 1)
+    effective_max = max(max_scale, int(((val * 1.25) // 5 + 1) * 5))
     color = PALETTE["red"] if prob >= high_th else PALETTE["indigo"]
     fig = go.Figure(
         go.Indicator(
@@ -206,7 +236,7 @@ def chart_simple_gauge(prob, title, high_th, max_scale=100):
             number={"suffix": "%", "font": {"size": 28, "color": "#F8FAFC"}},
             title={"text": title, "font": {"size": 14, "color": "#E2E8F0"}},
             gauge={
-                "axis": {"range": [0, max_scale], "tickcolor": "#94A3B8", "tickfont": {"color": "#CBD5E1"}},
+                "axis": {"range": [0, effective_max], "tickcolor": "#94A3B8", "tickfont": {"color": "#CBD5E1", "size": 11}},
                 "bar": {"color": color},
                 "bgcolor": "#1E2235",
                 "borderwidth": 0,
@@ -218,7 +248,7 @@ def chart_simple_gauge(prob, title, high_th, max_scale=100):
         autosize=True,
         paper_bgcolor="#121420",
         height=245,
-        margin=dict(l=24, r=24, t=48, b=12),
+        margin=dict(l=40, r=40, t=52, b=16),
     )
     return fig
 

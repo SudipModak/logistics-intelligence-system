@@ -115,8 +115,14 @@ if page == "Overview":
         )
 
     st.markdown("#### Top 5 Orders Needing Action Today")
+    border_colors = {
+        "Critical": "#F43F5E",
+        "High": "#F59E0B",
+        "Medium": "#6366F1",
+        "Low": "#10B981",
+    }
     for _, row in queue_df.head(5).iterrows():
-        border = "#F43F5E" if row["priority"] == "Critical" else "#F59E0B"
+        border = border_colors.get(row["priority"], "#6366F1")
         st.markdown(
             f"""
             <div class="queue-card fade-in" style="border-left-color:{border};">
@@ -136,7 +142,8 @@ if page == "Overview":
                     <strong>Next Step ({row['owner']}):</strong> {clean_display_text(row['recommended_action'])}
                 </div>
                 <div style="margin-top:0.2rem; font-size:0.82rem; color:#94A3B8;">
-                    Why: {clean_display_text(row['sla_reasons'])}
+                    <strong>Delay:</strong> {clean_display_text(row['sla_reasons'])} &nbsp;|&nbsp;
+                    <strong>Return:</strong> {clean_display_text(row['rto_reasons'])}
                 </div>
             </div>
             """,
@@ -231,6 +238,8 @@ elif page == "Action Queue":
             f"**Delay Drivers:** {clean_display_text(item['sla_reasons'])}  \n"
             f"**Return Drivers:** {clean_display_text(item['rto_reasons'])}"
         )
+    else:
+        st.info("No shipments match your current filters. Select at least one priority level or clear courier/payment filters.")
 
 
 elif page == "Risk Simulator":
@@ -240,10 +249,13 @@ elif page == "Risk Simulator":
         "Interactive What-If Tool",
     )
 
+    carriers = sorted(queue_df["carrier_id"].unique())
+    hubs = sorted(queue_df["origin_hub_id"].unique())
+
     with st.form("sim_form"):
         c1, c2, c3, c4 = st.columns(4)
-        carrier = c1.selectbox("Courier Partner", sorted(queue_df["carrier_id"].unique()), index=7)
-        hub = c2.selectbox("Origin Hub", sorted(queue_df["origin_hub_id"].unique()), index=10)
+        carrier = c1.selectbox("Courier Partner", carriers, index=min(7, len(carriers) - 1))
+        hub = c2.selectbox("Origin Hub", hubs, index=min(10, len(hubs) - 1))
         service = c3.selectbox("Delivery Speed", ["Express", "Standard"])
         payment = c4.selectbox("Payment Method", ["COD", "Prepaid", "UPI", "Card"])
 
@@ -254,6 +266,11 @@ elif page == "Risk Simulator":
         prior_rto = c8.number_input("Customer Previous Returns", 0, 5, 1)
 
         st.form_submit_button("Check Order Risk", width="stretch")
+
+    hub_info = hist["hub_lookup"].get(
+        hub, {"hubtype": "Regional", "region_hub": "South", "daily_processecing_capacity": 45.0}
+    )
+    carrier_sla_rate = hist["carrier_sla_map"].get(carrier, 0.34)
 
     order_dt = "2026-12-10 08:00"
     ship_dt = (pd.Timestamp(order_dt) + pd.Timedelta(hours=int(order_to_ship))).strftime("%Y-%m-%d %H:%M")
@@ -270,16 +287,16 @@ elif page == "Risk Simulator":
         "order_priority": "High",
         "customer_type": "Individual",
         "city_tier": "Tier 1",
-        "hubtype": "Regional",
-        "region_hub": "South",
+        "hubtype": hub_info["hubtype"],
+        "region_hub": hub_info["region_hub"],
         "package_weight_kg": 2.5,
         "distance_km": float(distance),
         "promised_sla_hours": float(promised_sla),
         "order_value": 2400.0,
         "item_count": 2,
-        "daily_processecing_capacity": 45.0,
+        "daily_processecing_capacity": float(hub_info["daily_processecing_capacity"]),
         "carrier_past_deliv_count": 1200,
-        "carrier_past_sla_rate": 0.41 if carrier in ["CAR0008", "CAR0001"] else 0.28,
+        "carrier_past_sla_rate": float(carrier_sla_rate),
         "cust_prior_orders": int(prior_rto) + 1,
         "cust_prior_rto_count": int(prior_rto),
         "cust_has_prior_rto": int(prior_rto > 0),
@@ -352,13 +369,16 @@ else:
 
     k1, k2, k3 = st.columns(3)
     with k1:
-        render_metric("Delivered On-Time Cost", "₹251.94", "Baseline fulfillment cost per order", 1)
+        render_metric("Delivered On-Time Cost", "₹251.94", "Gross cost (-₹210.64 net after ₹41.30 rev)", 1)
     with k2:
-        render_metric("Late Delivery Extra Cost", "+₹42.06", "Driven by ₹44.66 average SLA penalty", 2)
+        render_metric("Late Delivery Extra Loss", "+₹42.06", "Net margin drop vs On-Time (₹44.66 avg penalty)", 2)
     with k3:
-        render_metric("Return (RTO) Extra Cost", "+₹226.29", "₹436.93 total burn (~5.4x a late delivery)", 3)
+        render_metric("Return (RTO) Extra Loss", "+₹226.29", "₹436.93 net burn (~5.4x late delivery loss)", 3)
 
-    st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
+    st.caption(
+        "Cost reconciliation note: ₹251.94 is gross fulfillment cost; after ₹41.30 avg shipping revenue, On-Time net margin is -₹210.64. "
+        "RTO earns ₹0.00 shipping revenue and burns ₹436.93, creating an incremental net loss of ₹436.93 − ₹210.64 = +₹226.29."
+    )
 
     c1, c2 = st.columns(2)
     with c1:

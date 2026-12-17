@@ -98,6 +98,16 @@ def load_historical_analytics():
         .reindex(["Delivered (On-Time)", "Delivered (SLA Breach)", "Returned (RTO)", "Cancelled"])
     )
 
+    hub_lookup = (
+        raw["hubs"][["hub_id", "hub_city", "region", "hubtype", "daily_processecing_capacity"]]
+        .rename(columns={"region": "region_hub"})
+        .set_index("hub_id")
+        .to_dict(orient="index")
+    )
+    carrier_sla_map = dict(
+        zip(carrier_summary["carrier_id"], (carrier_summary["sla_breach_pct"] / 100.0).round(4))
+    )
+
     return {
         "sla_count": len(sla_df),
         "rto_count": len(rto_df),
@@ -107,6 +117,8 @@ def load_historical_analytics():
         "carrier_summary": carrier_summary,
         "hub_heatmap": hub_heatmap,
         "fin_summary": fin_summary,
+        "hub_lookup": hub_lookup,
+        "carrier_sla_map": carrier_sla_map,
     }
 
 
