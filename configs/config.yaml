@@ -30,15 +30,15 @@ cohort:
     - Pending Dispatch
     - Out for Delivery
 
-leakage:
-  forbidden_t0_columns:
-    - shipment_status
-    - final_status
-    - delivery_datetime
-    - rto_datetime
-    - actual_delivery_hours
-    - sla_breach_hours
-    - outcomes_recorded_at
+  leakage:
+    forbidden_t0_columns:
+      - shipment_status
+      - final_status
+      - delivery_datetime
+      - rto_datetime
+      - actual_delivery_hours
+      - sla_breach_hours
+      - outcomes_recorded_at
   
 costs_inr:
   sla_breach_incremental_loss: 42.06
