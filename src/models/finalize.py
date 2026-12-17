@@ -1,5 +1,5 @@
 from pathlib import Path
-
+import os
 import joblib
 import mlflow
 import pandas as pd
@@ -93,7 +93,7 @@ def run_finalization():
     seed = cfg["project"]["random_state"]
 
     Path("mlruns").mkdir(exist_ok=True)
-    mlflow.set_tracking_uri("sqlite:///mlruns/mlflow.db")
+    mlflow.set_tracking_uri(os.getenv("sqlite:///mlruns/mlflow.db"))
     mlflow.set_experiment("logistics-sla-rto")
 
     jobs = [
