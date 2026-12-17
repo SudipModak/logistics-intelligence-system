@@ -30,7 +30,7 @@ cohort:
     - Pending Dispatch
     - Out for Delivery
 
-  leakage:
+leakage:
     forbidden_t0_columns:
       - shipment_status
       - final_status
