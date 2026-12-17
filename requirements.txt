@@ -10,3 +10,7 @@ ipykernel>=6.29.0
 mlflow
 lightgbm
 shap
+fastapi
+uvicorn
+streamlit
+plotly
