@@ -1,5 +1,7 @@
+import os
 from pathlib import Path
 
+import httpx
 import joblib
 import numpy as np
 import pandas as pd
@@ -15,6 +17,8 @@ from src.features.pipeline import (
 )
 from src.features.static_features import add_static_features
 
+API_URL = os.getenv("LOGISTICS_API_URL", "http://127.0.0.1:8000")
+
 
 @st.cache_resource
 def load_ui_bundle():
@@ -26,13 +30,34 @@ def load_ui_bundle():
     return cfg, raw, sla_model, rto_model
 
 
-@st.cache_data
+def _attach_hub_city(df, raw):
+    """Map origin_hub_id to human-readable hub_city using raw hubs master table."""
+    out = df.copy()
+    hub_city_map = dict(zip(raw["hubs"]["hub_id"], raw["hubs"]["hub_city"]))
+    if "origin_hub_id" in out.columns:
+        mapped = out["origin_hub_id"].map(hub_city_map)
+        out["hub_city"] = mapped.fillna(out["origin_hub_id"])
+    return out
+
+
+@st.cache_data(ttl=300)
 def load_live_queue():
-    """Score and explain all open 2026-12 shipments for the Control Tower queue."""
+    """Fetch scored open queue from FastAPI /queue, falling back to local models offline."""
     cfg, raw, sla_model, rto_model = load_ui_bundle()
+    try:
+        resp = httpx.get(f"{API_URL}/queue", params={"limit": 2000}, timeout=4.0)
+        resp.raise_for_status()
+        items = resp.json().get("items", [])
+        if items:
+            df_api = _attach_hub_city(pd.DataFrame(items), raw)
+            return df_api, "FastAPI Live"
+    except httpx.HTTPError:
+        pass
+
     open_path = Path(cfg["data"]["processed_dir"]) / "open_cohort.csv"
     df_open = build_features(pd.read_csv(open_path), raw, cfg)
-    return build_action_queue(df_open, sla_model, rto_model, cfg)
+    df_local = build_action_queue(df_open, sla_model, rto_model, cfg)
+    return _attach_hub_city(df_local, raw), "Local Fallback"
 
 
 @st.cache_data
@@ -154,13 +179,22 @@ def load_test_diagnostics():
 
 
 def score_single_shipment(payload):
-    """Score one simulated T0 shipment and extract top SHAP contributions."""
+    """Score one simulated T0 shipment via FastAPI /predict (with local SHAP chart bars)."""
     cfg, _, sla_model, rto_model = load_ui_bundle()
     df = pd.DataFrame([payload])
     df = add_static_features(df)
     df["hub_load_ratio"] = df["hub_prior_shipments_today"] / df["daily_processecing_capacity"].clip(lower=1.0)
 
-    queue_row = build_action_queue(df, sla_model, rto_model, cfg).iloc[0]
+    api_result = None
+    try:
+        resp = httpx.post(f"{API_URL}/predict", json=payload, timeout=4.0)
+        if resp.status_code == 200:
+            api_result = resp.json()
+    except httpx.HTTPError:
+        api_result = None
+
+    queue_row = api_result if api_result is not None else build_action_queue(df, sla_model, rto_model, cfg).iloc[0]
+
     sv_sla, _, names_sla = compute_shap_matrix(sla_model, df)
     sv_rto, _, names_rto = compute_shap_matrix(rto_model, df)
 

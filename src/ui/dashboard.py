@@ -1,4 +1,5 @@
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +36,22 @@ st.set_page_config(
 
 inject_theme()
 
+
+@st.fragment(run_every="5m")
+def _auto_refresh_watcher():
+    """Silently trigger queue refresh every 5 minutes when auto-refresh is enabled."""
+    if st.session_state.get("auto_refresh", False):
+        if st.session_state.get("_watcher_armed", False):
+            load_live_queue.clear()
+            st.rerun()
+        st.session_state["_watcher_armed"] = True
+    else:
+        st.session_state["_watcher_armed"] = False
+
+
+queue_df, data_source = load_live_queue()
+hist = load_historical_analytics()
+
 with st.sidebar:
     st.markdown("### Logistics Intelligence")
     st.caption("Pre-dispatch delay & return risk")
@@ -44,13 +61,18 @@ with st.sidebar:
         label_visibility="collapsed",
     )
     st.divider()
+    st.caption(f"Data Source: **{data_source}**")
+    st.caption(f"Last Synced: {datetime.now().strftime('%H:%M:%S')}")
+    if st.button("Refresh Queue", width="stretch"):
+        load_live_queue.clear()
+        st.rerun()
+    st.toggle("Auto-refresh every 5 min", key="auto_refresh", value=False)
+    _auto_refresh_watcher()
+    st.divider()
     st.caption(
-        "Historical rates come from Jan 2025 – Nov 2026 closed orders. "
-        "Live predictions cover 1,231 open shipments."
+        f"Historical rates come from Jan 2025 – Nov 2026 closed orders. "
+        f"Live predictions cover {len(queue_df):,} open shipments."
     )
-
-queue_df = load_live_queue()
-hist = load_historical_analytics()
 
 
 def clean_display_text(text):
@@ -305,7 +327,7 @@ elif page == "Risk Simulator":
 
     res, sla_shap, rto_shap = score_single_shipment(payload)
 
-    g1, g2, g3 = st.columns([1, 1, 1.3])
+    g1, g2 = st.columns(2)
     with g1:
         st.plotly_chart(
             chart_simple_gauge(res["p_sla"], "Late Delivery Risk", SLA_HIGH_TH, 100),
@@ -322,21 +344,25 @@ elif page == "Risk Simulator":
             key="sim_gauge_rto",
             alt="Gauge showing predicted return risk",
         )
-    with g3:
-        st.markdown(
-            f"""
-            <div class="metric-box fade-in" style="margin-top:0.4rem;">
-                <div class="metric-label">Recommended Decision</div>
-                <div class="metric-num" style="font-size:1.35rem;">{res['priority']} Priority — {res['owner']}</div>
-                <div style="margin-top:0.6rem; font-size:0.95rem; color:#F8FAFC;">{clean_display_text(res['recommended_action'])}</div>
-                <div class="metric-note" style="margin-top:0.75rem;">
+
+    st.markdown(
+        f"""
+        <div class="metric-box fade-in" style="margin-top:0.4rem; margin-bottom:0.8rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <div>
+                    <div class="metric-label">Recommended Decision</div>
+                    <div class="metric-num" style="font-size:1.25rem;">{res['priority']} Priority — {res['owner']}</div>
+                </div>
+                <div class="mono" style="font-size:0.9rem; color:#C7D2FE;">
                     Estimated Risk Cost: <strong>₹{res['total_expected_loss_inr']:.2f}</strong>
                     (Delay ₹{res['expected_sla_loss_inr']:.2f} + Return ₹{res['expected_rto_loss_inr']:.2f})
                 </div>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
+            <div style="margin-top:0.55rem; font-size:0.95rem; color:#F8FAFC;">{clean_display_text(res['recommended_action'])}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
     d1, d2 = st.columns(2)

@@ -221,7 +221,7 @@ def chart_top_drivers(series, title, color):
     clean_names = [_clean_feature_name(n) for n in s.index]
     fig = px.bar(x=s.values, y=clean_names, orientation="h", color_discrete_sequence=[color])
     fig.update_layout(xaxis_title="Relative Impact", yaxis_title="")
-    return _clean_layout(fig, title, height=360, left_margin=175, right_margin=28)
+    return _clean_layout(fig, title, height=360, left_margin=24, right_margin=24)
 
 
 def chart_simple_gauge(prob, title, high_th, max_scale=100):
@@ -233,7 +233,7 @@ def chart_simple_gauge(prob, title, high_th, max_scale=100):
         go.Indicator(
             mode="gauge+number",
             value=val,
-            number={"suffix": "%", "font": {"size": 28, "color": "#F8FAFC"}},
+            number={"suffix": "%", "font": {"size": 21, "color": "#F8FAFC"}},
             title={"text": title, "font": {"size": 14, "color": "#E2E8F0"}},
             gauge={
                 "axis": {"range": [0, effective_max], "tickcolor": "#94A3B8", "tickfont": {"color": "#CBD5E1", "size": 11}},
@@ -260,4 +260,4 @@ def chart_single_drivers(contrib_series, title):
     colors = [PALETTE["red"] if v > 0 else PALETTE["green"] for v in s.values]
     fig = go.Figure(go.Bar(x=s.values, y=clean_names, orientation="h", marker_color=colors))
     fig.update_layout(xaxis_title="Red = Increases Risk | Green = Lowers Risk", yaxis_title="")
-    return _clean_layout(fig, title, height=340, left_margin=175, right_margin=28)
+    return _clean_layout(fig, title, height=340, left_margin=24, right_margin=24)

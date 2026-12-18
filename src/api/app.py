@@ -68,7 +68,7 @@ class ShipmentInput(BaseModel):
     order_datetime: str = Field(..., examples=["2026-12-18 09:30:00"])
     shipment_datetime: str = Field(..., examples=["2026-12-18 18:00:00"])
     carrier_id: str = Field(..., examples=["CAR0008"])
-    origin_hub_id: str = Field(..., examples=["HUB011"])
+    origin_hub_id: str = Field(..., examples=["HUB00011"])
     shipping_service: str = Field(default="Express")
     payment_mode: str = Field(default="COD")
     order_channel: str = Field(default="Mobile App")
@@ -171,7 +171,7 @@ def predict_shipment(payload: ShipmentInput):
 def get_action_queue(
     priority: str | None = Query(default=None),
     carrier_id: str | None = Query(default=None),
-    limit: int = Query(default=50, ge=1, le=500),
+    limit: int = Query(default=50, ge=1, le=2000),
 ):
     """Return prioritized open orders from the rolling FIFO queue."""
     view = app.state.queue_df.copy()
