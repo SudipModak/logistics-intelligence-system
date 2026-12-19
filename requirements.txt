@@ -16,3 +16,4 @@ streamlit
 plotly
 httpx
 evidently
+boto3
