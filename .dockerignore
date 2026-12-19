@@ -1,0 +1,17 @@
+.venv/
+.venv-1/
+venv/
+.git/
+.gitignore
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ipynb_checkpoints/
+notebooks/
+mlruns/
+logs/
+*.log
+docs/
+reports/
+.env
