@@ -26,4 +26,4 @@ jobs:
             - name: Syntax check
               run : python -m compileall src tests
             - name: Run unit & integration tests
-              run: pytest -v
+              run: python -m pytest -v
