@@ -1,0 +1,8 @@
+{
+  "total_columns": 34,
+  "drifted_columns": 14,
+  "drifted_share": 0.4118,
+  "dataset_drift_detected": false,
+  "reference_rows": 14989,
+  "current_rows": 1231
+}

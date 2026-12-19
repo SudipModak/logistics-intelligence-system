@@ -12,3 +12,4 @@ mlruns/
 *.joblib
 *.log
 logs/
+reports/drift_report.html

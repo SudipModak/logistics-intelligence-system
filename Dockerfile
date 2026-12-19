@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -21,6 +21,5 @@ COPY artifacts/ artifacts/
 COPY data/ data/
 
 EXPOSE 8000 8501
-
-CMD ["uvicorn" , "src.api.app:app" , "--host" , "0.0.0.0" , "--port" , "8000"]
+CMD ["uvicorn", "src.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
 

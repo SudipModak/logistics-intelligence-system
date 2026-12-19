@@ -1,0 +1,28 @@
+services:
+  api:
+    build: . 
+    container_name: logistics-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data
+      - ./reports:/app/reports
+    command: ["uvicorn","src.api.app:app","--host","0.0.0.0","--port","8000"]
+
+  ui:
+    build: .
+    container_name: logistics-ui
+    ports:
+      - "8501:8501"
+    environment:
+      - LOGISTICS_API_URL=http://api:8000
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data
+      - ./reports:/app/reports
+
+    depends_on:
+      - api
+    command: ["streamlit","run","src/ui/dashboard.py","--server.port=8501" , "--server.address=0.0.0.0"]
+
