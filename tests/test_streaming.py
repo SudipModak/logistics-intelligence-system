@@ -1,0 +1,59 @@
+import pandas as pd
+
+from src.api.app import ShipmentInput
+from src.streaming.simulator import generate_shipment_batch, push_batch_to_api
+
+DUMMY_HUBS = [
+    {
+        "hub_id": "HUB001",
+        "city_tier": "Tier 1",
+        "hubtype": "Fulfillment Center",
+        "region": "West",
+        "daily_processecing_capacity": 500,
+    }
+]
+
+
+def test_generate_shipment_batch_schema_and_constraints():
+    batch = generate_shipment_batch(n=5, seed=42, hubs=DUMMY_HUBS)
+    assert len(batch) == 5
+
+    for row in batch:
+        # Must satisfy the exact FastAPI /queue/ingest Pydantic contract
+        validated = ShipmentInput(**row)
+        assert validated.cust_prior_rto_count <= validated.cust_prior_orders
+        assert pd.to_datetime(validated.shipment_datetime) >= pd.to_datetime(
+            validated.order_datetime
+        )
+
+
+def test_generate_shipment_batch_deterministic_seed():
+    batch_a = generate_shipment_batch(n=3, seed=99, hubs=DUMMY_HUBS)
+    batch_b = generate_shipment_batch(n=3, seed=99, hubs=DUMMY_HUBS)
+    assert batch_a == batch_b
+
+
+def test_push_batch_to_api_offline(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"ingested": 2, "queue_size": 10}
+
+    def fake_post(url, json, timeout):
+        captured["url"] = url
+        captured["count"] = len(json)
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr("src.streaming.simulator.httpx.post", fake_post)
+
+    batch = generate_shipment_batch(n=2, seed=7, hubs=DUMMY_HUBS)
+    result = push_batch_to_api(batch, api_url="http://fake-api:8000/")
+
+    assert captured["url"] == "http://fake-api:8000/queue/ingest"
+    assert captured["count"] == 2
+    assert result == {"ingested": 2, "queue_size": 10}

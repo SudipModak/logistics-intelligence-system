@@ -17,3 +17,4 @@ plotly
 httpx
 evidently
 boto3
+faker
