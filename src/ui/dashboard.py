@@ -1,5 +1,5 @@
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -62,17 +62,13 @@ with st.sidebar:
     )
     st.divider()
     st.caption(f"Data Source: **{data_source}**")
-    st.caption(f"Last Synced: {datetime.now().strftime('%H:%M:%S')}")
+    ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    st.caption(f"Last Synced: {ist_now.strftime('%H:%M:%S')} IST")
     if st.button("Refresh Queue", width="stretch"):
         load_live_queue.clear()
         st.rerun()
     st.toggle("Auto-refresh every 5 min", key="auto_refresh", value=False)
     _auto_refresh_watcher()
-    st.divider()
-    st.caption(
-        f"Historical rates come from Jan 2025 – Nov 2026 closed orders. "
-        f"Live predictions cover {len(queue_df):,} open shipments."
-    )
 
 
 def clean_display_text(text):
