@@ -1,0 +1,106 @@
+{
+  "manual_critical_high_10inr": {
+    "total_test_orders": 15549,
+    "target_priorities": [
+      "Critical",
+      "High"
+    ],
+    "flagged_orders": 2546,
+    "flagged_share_pct": 16.37,
+    "actual_sla_breaches_caught": 1190,
+    "actual_rto_caught": 132,
+    "actual_preventable_loss_inr": 79921.68,
+    "intervention_cost_per_order_inr": 10.0,
+    "total_intervention_spend_inr": 25460.0,
+    "break_even_capture_pct": 31.86,
+    "scenarios": [
+      {
+        "capture_rate_pct": 15,
+        "gross_savings_inr": 11988.25,
+        "net_savings_inr": -13471.75,
+        "roi_pct": -52.9
+      },
+      {
+        "capture_rate_pct": 25,
+        "gross_savings_inr": 19980.42,
+        "net_savings_inr": -5479.58,
+        "roi_pct": -21.5
+      },
+      {
+        "capture_rate_pct": 35,
+        "gross_savings_inr": 27972.59,
+        "net_savings_inr": 2512.59,
+        "roi_pct": 9.9
+      }
+    ]
+  },
+  "automated_critical_high_3inr": {
+    "total_test_orders": 15549,
+    "target_priorities": [
+      "Critical",
+      "High"
+    ],
+    "flagged_orders": 2546,
+    "flagged_share_pct": 16.37,
+    "actual_sla_breaches_caught": 1190,
+    "actual_rto_caught": 132,
+    "actual_preventable_loss_inr": 79921.68,
+    "intervention_cost_per_order_inr": 3.0,
+    "total_intervention_spend_inr": 7638.0,
+    "break_even_capture_pct": 9.56,
+    "scenarios": [
+      {
+        "capture_rate_pct": 15,
+        "gross_savings_inr": 11988.25,
+        "net_savings_inr": 4350.25,
+        "roi_pct": 57.0
+      },
+      {
+        "capture_rate_pct": 25,
+        "gross_savings_inr": 19980.42,
+        "net_savings_inr": 12342.42,
+        "roi_pct": 161.6
+      },
+      {
+        "capture_rate_pct": 35,
+        "gross_savings_inr": 27972.59,
+        "net_savings_inr": 20334.59,
+        "roi_pct": 266.2
+      }
+    ]
+  },
+  "manual_critical_only_10inr": {
+    "total_test_orders": 15549,
+    "target_priorities": [
+      "Critical"
+    ],
+    "flagged_orders": 197,
+    "flagged_share_pct": 1.27,
+    "actual_sla_breaches_caught": 110,
+    "actual_rto_caught": 9,
+    "actual_preventable_loss_inr": 6663.21,
+    "intervention_cost_per_order_inr": 10.0,
+    "total_intervention_spend_inr": 1970.0,
+    "break_even_capture_pct": 29.57,
+    "scenarios": [
+      {
+        "capture_rate_pct": 15,
+        "gross_savings_inr": 999.48,
+        "net_savings_inr": -970.52,
+        "roi_pct": -49.3
+      },
+      {
+        "capture_rate_pct": 25,
+        "gross_savings_inr": 1665.8,
+        "net_savings_inr": -304.2,
+        "roi_pct": -15.4
+      },
+      {
+        "capture_rate_pct": 35,
+        "gross_savings_inr": 2332.12,
+        "net_savings_inr": 362.12,
+        "roi_pct": 18.4
+      }
+    ]
+  }
+}
