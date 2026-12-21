@@ -1,5 +1,6 @@
 import argparse
 import random
+import time
 from datetime import datetime, timedelta
 
 import httpx
@@ -33,6 +34,8 @@ def load_hub_profiles(config_path="configs/config.yaml"):
 
 def generate_shipment_batch(n=10, seed=42, hubs=None):
     """Generate n realistic, constraint-checked T0 shipment payloads using Faker."""
+    if seed is None:
+        seed = int(time.time())
     fake = Faker("en_IN")
     fake.seed_instance(seed)
     rng = random.Random(seed)
@@ -75,7 +78,13 @@ def generate_shipment_batch(n=10, seed=42, hubs=None):
                 ["Mobile App", "Marketplace", "Website", "Retail Partner"]
             ),
             "product_category": rng.choice(
-                ["Fashion", "Electronics", "Home & Kitchen", "Grocery", "Beauty & Personal Care"]
+                [
+                    "Fashion",
+                    "Electronics",
+                    "Home & Kitchen",
+                    "Grocery",
+                    "Beauty & Personal Care",
+                ]
             ),
             "order_priority": rng.choices(
                 ["Low", "Medium", "High"], weights=[0.58, 0.34, 0.08]
@@ -118,8 +127,10 @@ def push_batch_to_api(batch, api_url="http://127.0.0.1:8000"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Simulate live T0 shipments.")
     parser.add_argument("-n", type=int, default=10, help="Number of Shipments")
-    parser.add_argument("--seed", type=int, default=42, help="Random seed")
-    parser.add_argument("--api-url", default="http://127.0.0.1:8000", help="FastAPI URL")
+    parser.add_argument("--seed", type=int, default=None, help="Random seed")
+    parser.add_argument(
+        "--api-url", default="http://127.0.0.1:8000", help="FastAPI URL"
+    )
     args = parser.parse_args()
 
     orders = generate_shipment_batch(n=args.n, seed=args.seed)

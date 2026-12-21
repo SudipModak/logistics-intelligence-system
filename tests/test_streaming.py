@@ -1,6 +1,10 @@
+from types import SimpleNamespace
+
 import pandas as pd
 
 from src.api.app import ShipmentInput
+from src.streaming.kafka_consumer import consume_and_ingest
+from src.streaming.kafka_producer import publish_shipments
 from src.streaming.simulator import generate_shipment_batch, push_batch_to_api
 
 DUMMY_HUBS = [
@@ -57,3 +61,44 @@ def test_push_batch_to_api_offline(monkeypatch):
     assert captured["url"] == "http://fake-api:8000/queue/ingest"
     assert captured["count"] == 2
     assert result == {"ingested": 2, "queue_size": 10}
+
+
+def test_publish_shipments_to_fake_kafka():
+    class FakeProducer:
+        def __init__(self):
+            self.sent = []
+            self.flushed = False
+
+        def send(self, topic, key, value):
+            self.sent.append((topic, key, value))
+
+        def flush(self):
+            self.flushed = True
+
+    prod = FakeProducer()
+    batch = generate_shipment_batch(n=2, seed=42, hubs=DUMMY_HUBS)
+    count = publish_shipments(batch, topic="shipments.live", producer=prod)
+
+    assert count == 2
+    assert prod.flushed is True
+    assert len(prod.sent) == 2
+    assert prod.sent[0][0] == "shipments.live"
+
+
+def test_consume_and_ingest_microbatch():
+    batch = generate_shipment_batch(n=2, seed=42, hubs=DUMMY_HUBS)
+
+    class FakeConsumer:
+        def poll(self, timeout_ms=0, max_records=None):
+            return {"tp0": [SimpleNamespace(value=row) for row in batch]}
+
+    pushed = []
+    total = consume_and_ingest(
+        api_url="http://fake-api:8000",
+        max_polls=1,
+        consumer=FakeConsumer(),
+        sender=lambda rows, api_url: pushed.append((api_url, len(rows))),
+    )
+
+    assert total == 2
+    assert pushed == [("http://fake-api:8000", 2)]

@@ -18,3 +18,5 @@ httpx
 evidently
 boto3
 faker
+kafka-python-ng==2.2.3
+apache-airflow
